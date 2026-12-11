@@ -17,6 +17,9 @@ use Illuminate\Support\Str;
 class SuratService
 {
     const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+    
+    /** Tepi bawah area isi di kertas Letter: 792pt - margin bawah 30pt (@page di pdf.blade.php). */
+    private const BAWAH = 762;
 
     public function romawi(Carbon $t): string
     {
@@ -122,7 +125,7 @@ class SuratService
             $s->nomor_lengkap = $this->nomorLengkap($s, $this->nomorBerikutnya($s->tahun));
         }
 
-        return Pdf::loadView('surat.pdf', [
+              $data = [
             's'         => $s,
             'kop'       => $kop,
             'kopGambar' => $this->dataUri($kop['kop_gambar'] ?? null, 'public'),
@@ -131,7 +134,31 @@ class SuratService
                 'jabatan' => $p->jabatan, 'nama' => $p->nama_lengkap, 'nip' => $p->nip,
                 'ttd'     => $this->dataUri($p->file_ttd_stempel, 'local'),
             ])->values()->all(),
-        ])->setPaper('letter', 'portrait');
+        ];
+
+        $buat = fn () => Pdf::loadView('surat.pdf', $data)->setPaper('letter', 'portrait');
+
+        // 2+ penandatangan: TTD ditempel ke margin bawah halaman terakhir.
+        // Render pertama hanya untuk mengukur di mana isi surat berakhir; render kedua memberi spacer.
+        $n = count($data['penandatangan']);
+        if ($n > 1) {
+            $y = null;
+            $uji = $buat();
+            $uji->getDomPDF()->setCallbacks([['event' => 'begin_frame', 'f' => function ($frame) use (&$y) {
+                $node = $frame->get_node();
+                if ($node instanceof \DOMElement && $node->getAttribute('id') === 'akhir') {
+                    $y = $frame->get_position()['y'];
+                }
+            }]]);
+            $uji->output();
+
+            $tinggi = ((int) ceil($n / 2) - 1) * 125 + 105;   // harus sama dengan $tinggiTtd di pdf.blade.php
+            if ($y !== null && $y + 29.9 + $tinggi <= self::BAWAH) {
+                $data['spacer'] = max(0, self::BAWAH - $tinggi - 29.9 - $y - 1);
+            }
+        }
+
+        return isset($data['spacer']) ? $buat() : ($uji ?? $buat());
     }
 
     /** Kode unik 6 karakter untuk surat masuk, tanpa huruf/angka yang mudah tertukar (0, O, 1, I, L). */

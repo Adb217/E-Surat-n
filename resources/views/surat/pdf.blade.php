@@ -91,18 +91,32 @@
 
 <div class="isi">{!! \App\Support\Html::bersih($s->paragraf_penutup) !!}</div>
 
-{{-- TANDA TANGAN: 1 orang di kanan (seperti surat asli), 2 orang kiri-kanan, jumlah ganjil: yang terakhir di tengah --}}
-@php $n = count($penandatangan); @endphp
-<div style="position:relative;margin-top:29.9pt;height:{{ max(1, (int) ceil($n / 2)) * 125 }}pt;page-break-inside:avoid">
+{{-- TANDA TANGAN: 1 orang di kanan (seperti surat asli, rata kiri dalam blok).
+     2+ orang: teks & cap rata tengah di bloknya, dan blok ditempel ke margin bawah halaman terakhir. --}}
+@php
+    $n = count($penandatangan);
+    $banyak = $n > 1;
+    $baris = max(1, (int) ceil($n / 2));
+    $tinggiTtd = $banyak ? ($baris - 1) * 125 + 105 : $baris * 125;
+@endphp
+@if ($banyak)
+    {{-- penanda untuk SuratService::buatPdf() mengukur posisi akhir isi --}}
+    <div id="akhir" style="height:0"></div>
+    @if (($spacer ?? 0) > 0)
+        <div style="height:{{ number_format($spacer, 2, '.', '') }}pt"></div>
+    @endif
+@endif
+<div style="position:relative;margin-top:29.9pt;height:{{ $tinggiTtd }}pt;page-break-inside:avoid">
     @foreach ($penandatangan as $i => $g)
         @php
             $sendiri = $n % 2 === 1 && $i === $n - 1;
             $x = $n === 1 ? 226.6 : ($sendiri ? 177.1 : ($i % 2 === 0 ? 55.1 : 226.6));
-            $w = $n === 1 || $i % 2 === 1 ? 190 : 165;   // kolom kiri sempit agar tidak menabrak kolom kanan
+            $w = $n === 1 || $i % 2 === 1 ? 190 : 165;
+            $imgKiri = $banyak ? round(($w - 165) / 2, 2) : -49.1;
         @endphp
-        <div style="position:absolute;left:{{ $x }}pt;top:{{ intdiv($i, 2) * 125 }}pt;width:{{ $w }}pt">
+        <div style="position:absolute;left:{{ $x }}pt;top:{{ intdiv($i, 2) * 125 }}pt;width:{{ $w }}pt;{{ $banyak ? 'text-align:center;' : '' }}">
             @if ($g['ttd'])
-                <img src="{{ $g['ttd'] }}" style="position:absolute;left:-49.1pt;top:-16.6pt;width:165pt;height:124.8pt;z-index:1">
+                <img src="{{ $g['ttd'] }}" style="position:absolute;left:{{ $imgKiri }}pt;top:-16.6pt;width:165pt;height:124.8pt;z-index:1">
             @endif
             <div style="position:relative;z-index:2;font-weight:bold;height:15.07pt">{{ $g['jabatan'] }},</div>
             <div style="height:59.9pt"></div>

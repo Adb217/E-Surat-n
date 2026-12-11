@@ -267,8 +267,8 @@
                     {{-- ukuran & jarak dalam pt, sama dengan resources/views/surat/pdf.blade.php --}}
                     <div class="lembar origin-top-left overflow-hidden bg-white text-black"
                          style="width:612pt;height:792pt;padding:20.6pt 87pt 0 103.9pt;font-family:'Times New Roman',Times,serif;font-size:11.3pt;line-height:15.07pt"
-                         :style="{ transform: `scale(${scale})` }">
-
+                                               :style="{ transform: `scale(${scale})`, display: banyak ? 'flex' : 'block', flexDirection: 'column' }">
+                        <div :style="{ flex: 'none', marginBottom: banyak ? '29.9pt' : '0' }">
                         <template x-if="kop.kop_url">
                             <img :src="kop.kop_url" style="display:block;width:423.7pt;height:70.6pt;margin-left:-6pt">
                         </template>
@@ -313,12 +313,11 @@
                             <tr><td style="vertical-align:top;padding:0">Tempat</td><td style="padding:0;white-space:pre-line">: <span x-text="f.tempat_kegiatan"></span></td></tr>
                         </table>
 
-                        <div class="isi" style="text-align:justify" x-html="f.paragraf_penutup"></div>
-
-                                                <div style="position:relative;margin-top:29.9pt" :style="{ height: tinggiTtd + 'pt' }">
-                            <template x-for="(g, i) in signers" :key="i">
-                                <div style="position:absolute" :style="{ left: g.x + 'pt', top: g.y + 'pt', width: g.w + 'pt' }">
-                                    <img x-show="g.ttd" :src="g.ttd" alt="" style="position:absolute;left:-49.1pt;top:-16.6pt;width:165pt;height:124.8pt;z-index:1">
+                                               <div class="isi" style="text-align:justify" x-html="f.paragraf_penutup"></div>
+                        </div>
+                                                                       <div style="position:relative" :style="{ height: tinggiTtd + 'pt', marginTop: banyak ? 'auto' : '29.9pt', marginBottom: banyak ? '30pt' : '0', flex: 'none' }">
+                                                                <div style="position:absolute" :style="{ left: g.x + 'pt', top: g.y + 'pt', width: g.w + 'pt', textAlign: g.tengah ? 'center' : 'left' }">
+                                    <img x-show="g.ttd" :src="g.ttd" alt="" style="position:absolute;top:-16.6pt;width:165pt;height:124.8pt;z-index:1" :style="{ left: g.imgKiri + 'pt' }">
                                     <div style="position:relative;z-index:2;font-weight:700;height:15.07pt"><span x-text="g.jabatan"></span>,</div>
                                     <div style="height:59.9pt"></div>
                                     <div style="position:relative;z-index:2;font-weight:700" x-text="g.nama"></div>
@@ -386,10 +385,15 @@ function suratForm(cfg) {
             return list.map((p, i) => {
                 const sendiri = n % 2 === 1 && i === n - 1;
                 const x = n === 1 ? 226.6 : (sendiri ? 177.1 : (i % 2 === 0 ? 55.1 : 226.6));
-                return { ...p, x, w: (n === 1 || i % 2 === 1) ? 190 : 165, y: Math.floor(i / 2) * 125 };
+                               const w = (n === 1 || i % 2 === 1) ? 190 : 165;
+                return { ...p, x, w, y: Math.floor(i / 2) * 125, tengah: n > 1, imgKiri: n > 1 ? (w - 165) / 2 : -49.1 };
             });
         },
-        get tinggiTtd() { return Math.max(1, Math.ceil(this.signers.length / 2)) * 125; },
+              get banyak() { return this.signers.length > 1; },
+        get tinggiTtd() {
+            const b = Math.max(1, Math.ceil(this.signers.length / 2));
+            return this.banyak ? (b - 1) * 125 + 105 : b * 125;
+        },
         get duplikatPenandatangan() {
             const dipilih = this.f.penandatangan.filter(Boolean);
             return new Set(dipilih).size !== dipilih.length;
